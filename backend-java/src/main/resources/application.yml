@@ -1,0 +1,42 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: radar-fiscal-backend
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/radar_fiscal}
+    username: ${SPRING_DATASOURCE_USERNAME:radar}
+    password: ${SPRING_DATASOURCE_PASSWORD:radar123}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+radar:
+  efos:
+    source-url: ${SAT_69B_CSV_URL:https://wu1agsprosta001.blob.core.windows.net/agsc-publicaciones/Datos_abiertos/Documents_AGAFF/Listado_completo_69-B.csv}
+    charset: ${SAT_69B_CHARSET:CP1252}
+    skip-header-lines: ${SAT_69B_SKIP_LINES:2}
+  outbox:
+    poll-ms: ${OUTBOX_POLL_MS:2000}
+  cfdi:
+    sat-url: ${SAT_CFDI_SOAP_URL:https://consultaqr.facturaelectronica.sat.gob.mx/ConsultaCFDIService.svc}
+    timeout: ${SAT_CFDI_TIMEOUT:PT15S}

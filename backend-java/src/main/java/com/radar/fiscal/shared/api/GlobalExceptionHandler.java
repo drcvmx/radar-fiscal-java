@@ -1,0 +1,36 @@
+package com.radar.fiscal.shared.api;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ProblemDetail badRequest(IllegalArgumentException ex) {
+        ProblemDetail detail=ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,ex.getMessage());
+        detail.setTitle("Solicitud inválida"); return detail;
+    }
+
+    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
+    public ProblemDetail invalidRequest(Exception ex) {
+        ProblemDetail detail=ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,"Revisa el JSON y los campos requeridos de la solicitud");
+        detail.setTitle("Solicitud inválida"); return detail;
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ProblemDetail uploadTooLarge(MaxUploadSizeExceededException ex) {
+        ProblemDetail detail=ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE,"El archivo XML excede el límite de 5 MB");
+        detail.setTitle("Archivo demasiado grande"); return detail;
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail serverError(Exception ex) {
+        ProblemDetail detail=ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,"Error interno al procesar la solicitud");
+        detail.setTitle("Error del servidor"); return detail;
+    }
+}

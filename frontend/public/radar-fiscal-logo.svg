@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <defs>
+    <linearGradient id="shield" x1="8" y1="20" x2="92" y2="86" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0F766E"/>
+      <stop offset="0.58" stop-color="#0F8F83"/>
+      <stop offset="1" stop-color="#12BFA8"/>
+    </linearGradient>
+    <linearGradient id="rings" x1="30" y1="32" x2="72" y2="76" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0F8F83"/>
+      <stop offset="1" stop-color="#18CDB5"/>
+    </linearGradient>
+  </defs>
+  <path d="M50 5.5C38.8 13.7 25.2 19.1 10.1 20.7L8.7 38.2C7.2 62.4 22.8 82.4 50 95C77.2 82.4 92.8 62.4 91.3 38.2L89.9 20.7C74.8 19.1 61.2 13.7 50 5.5Z" stroke="url(#shield)" stroke-width="6.4" stroke-linejoin="round"/>
+  <path d="M69.6 31.7A30 30 0 1 0 79.6 53" stroke="url(#rings)" stroke-width="4.7" stroke-linecap="round"/>
+  <path d="M64.4 42.2A18.4 18.4 0 1 0 68.2 57" stroke="url(#rings)" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M56.6 51.2A7.8 7.8 0 1 0 57.4 57" stroke="url(#rings)" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M34.2 51.3 46.5 63.5 72.7 36.5" stroke="#fff" stroke-width="9.5" stroke-linecap="square" stroke-linejoin="miter"/>
+</svg>

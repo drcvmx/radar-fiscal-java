@@ -20,12 +20,14 @@ public class CfdiAuditService {
     private final CfdiAuditJobRepository jobRepository;
     private final CfdiAuditItemRepository itemRepository;
     private final SatCfdiSoapClient satClient;
+    private final CfdiAdmissionService admissionService;
 
     public CfdiAuditService(CfdiAuditJobRepository jobRepository, CfdiAuditItemRepository itemRepository,
-                            SatCfdiSoapClient satClient) {
+                            SatCfdiSoapClient satClient, CfdiAdmissionService admissionService) {
         this.jobRepository = jobRepository;
         this.itemRepository = itemRepository;
         this.satClient = satClient;
+        this.admissionService = admissionService;
     }
 
     public AuditResult audit(List<InvoiceInput> invoices) {
@@ -37,27 +39,37 @@ public class CfdiAuditService {
             if (!uuids.add(invoice.cfdiUuid())) throw new IllegalArgumentException("La solicitud contiene UUID duplicados");
         }
 
-        CfdiAuditJob job = jobRepository.save(new CfdiAuditJob(invoices.size()));
-        int successful = 0;
-        int failed = 0;
-        for (InvoiceInput invoice : invoices) {
-            CfdiAuditItem item = itemRepository.save(new CfdiAuditItem(job.getId(), invoice.cfdiUuid(),
-                invoice.rfcEmisor(), invoice.rfcReceptor(), invoice.total(), invoice.metodoPago(),
-                invoice.hasPaymentComplement()));
-            try {
-                SatCfdiSoapClient.ConsultaResult result = satClient.consulta(invoice.cfdiUuid(), invoice.rfcEmisor(),
-                    invoice.rfcReceptor(), invoice.total());
-                item.applySatResult(result.codigoEstatus(), result.estado(), result.esCancelable(), result.estatusCancelacion());
-                successful++;
-            } catch (Exception ex) {
-                item.markFailed(ex.getMessage() == null ? "Error consultando SAT" : ex.getMessage());
-                failed++;
+        CfdiAdmissionService.Permit permit = admissionService.acquire();
+        try {
+            CfdiAuditJob job = jobRepository.save(new CfdiAuditJob(invoices.size()));
+            int successful = 0;
+            int failed = 0;
+            for (InvoiceInput invoice : invoices) {
+                CfdiAuditItem item = itemRepository.save(new CfdiAuditItem(job.getId(), invoice.cfdiUuid(),
+                    invoice.rfcEmisor(), invoice.rfcReceptor(), invoice.total(), invoice.metodoPago(),
+                    invoice.hasPaymentComplement()));
+                try {
+                    if (!permit.withinBudget()) {
+                        item.markFailed("Presupuesto temporal del lote CFDI agotado");
+                        failed++;
+                    } else {
+                        SatCfdiSoapClient.ConsultaResult result = satClient.consulta(invoice.cfdiUuid(), invoice.rfcEmisor(),
+                            invoice.rfcReceptor(), invoice.total());
+                        item.applySatResult(result.codigoEstatus(), result.estado(), result.esCancelable(), result.estatusCancelacion());
+                        successful++;
+                    }
+                } catch (Exception ex) {
+                    item.markFailed(ex.getMessage() == null ? "Error consultando SAT" : ex.getMessage());
+                    failed++;
+                }
+                itemRepository.save(item);
             }
-            itemRepository.save(item);
+            job.complete(successful, failed);
+            jobRepository.save(job);
+            return new AuditResult(job, itemRepository.findByJobIdOrderByCreatedAtAsc(job.getId()));
+        } finally {
+            permit.release();
         }
-        job.complete(successful, failed);
-        jobRepository.save(job);
-        return new AuditResult(job, itemRepository.findByJobIdOrderByCreatedAtAsc(job.getId()));
     }
 
     public AuditResult get(@NonNull UUID jobId) {

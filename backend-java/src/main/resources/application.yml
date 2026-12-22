@@ -40,3 +40,8 @@ radar:
   cfdi:
     sat-url: ${SAT_CFDI_SOAP_URL:https://consultaqr.facturaelectronica.sat.gob.mx/ConsultaCFDIService.svc}
     timeout: ${SAT_CFDI_TIMEOUT:PT15S}
+    global-concurrency: ${SAT_CFDI_GLOBAL_CONCURRENT:4}
+    user-concurrency: ${SAT_CFDI_USER_CONCURRENT:1}
+    requests-per-window: ${SAT_CFDI_REQUESTS_PER_WINDOW:10}
+    rate-window: ${SAT_CFDI_RATE_WINDOW:PT1M}
+    request-budget: ${SAT_CFDI_REQUEST_BUDGET:PT60S}

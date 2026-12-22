@@ -1,5 +1,6 @@
 package com.radar.fiscal.shared.api;
 
+import com.radar.fiscal.cfdi.application.CfdiAdmissionService;
 import com.radar.fiscal.efos.application.EfosImportThrottledException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -36,6 +37,14 @@ public class GlobalExceptionHandler {
         detail.setDetail("Por favor espera hasta " + ex.getNextAllowedAt() + " para volver a intentar.");
         detail.setProperty("lastAttemptAt", ex.getLastAttemptAt());
         detail.setProperty("nextAllowedAt", ex.getNextAllowedAt());
+        return detail;
+    }
+
+    @ExceptionHandler(CfdiAdmissionService.CfdiAdmissionRejectedException.class)
+    public ProblemDetail handleCfdiAdmission(CfdiAdmissionService.CfdiAdmissionRejectedException ex) {
+        HttpStatus status = ex.getStatus() == 503 ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.TOO_MANY_REQUESTS;
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
+        detail.setTitle(status == HttpStatus.SERVICE_UNAVAILABLE ? "Servicio SAT saturado" : "Límite CFDI alcanzado");
         return detail;
     }
 

@@ -42,7 +42,7 @@ class CfdiAuditXmlControllerTest {
         private List<InvoiceInput> invoices;
 
         private CapturingAuditService() {
-            super(null, null, null);
+            super(null, null, null, null);
         }
 
         @Override

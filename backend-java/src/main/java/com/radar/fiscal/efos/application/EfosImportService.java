@@ -1,6 +1,5 @@
 package com.radar.fiscal.efos.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.radar.fiscal.efos.domain.EfosBatch;
 import com.radar.fiscal.efos.domain.EfosRecord;
 import com.radar.fiscal.efos.infrastructure.EfosBatchRepository;
@@ -9,7 +8,6 @@ import com.radar.fiscal.shared.outbox.OutboxEvent;
 import com.radar.fiscal.shared.outbox.OutboxEventRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -23,59 +21,40 @@ import java.util.*;
 
 @Service
 public class EfosImportService {
-    private final EfosBatchRepository batchRepository;
-    private final EfosRecordRepository recordRepository;
-    private final OutboxEventRepository outboxRepository;
-    private final ObjectMapper objectMapper;
+    private final EfosImportThrottle throttle;
+    private final EfosImportPersistenceService persistenceService;
 
     @Value("${radar.efos.source-url}") private String sourceUrl;
     @Value("${radar.efos.charset:CP1252}") private String charsetName = "CP1252";
     @Value("${radar.efos.skip-header-lines:2}") private int skipHeaderLines = 2;
 
-    public EfosImportService(EfosBatchRepository batchRepository, EfosRecordRepository recordRepository,
-                             OutboxEventRepository outboxRepository, ObjectMapper objectMapper) {
-        this.batchRepository=batchRepository; this.recordRepository=recordRepository;
-        this.outboxRepository=outboxRepository; this.objectMapper=objectMapper;
+    public EfosImportService(EfosImportThrottle throttle, EfosImportPersistenceService persistenceService) {
+        this.throttle = throttle;
+        this.persistenceService = persistenceService;
     }
 
-    @Transactional
-    public ImportResult importNow(String requestedSourceUrl) {
-        String url = requestedSourceUrl == null || requestedSourceUrl.isBlank() ? sourceUrl : requestedSourceUrl;
+    public ImportResult importNow() {
+        throttle.reserve();
         try {
             HttpResponse<byte[]> response = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()
-                .send(HttpRequest.newBuilder(URI.create(url)).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+                .send(HttpRequest.newBuilder(URI.create(sourceUrl)).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() >= 300) throw new IllegalStateException("SAT respondió HTTP " + response.statusCode());
 
             ParsedBatch parsed = parse(response.body());
-            List<ParsedRow> records = parsed.records();
-            String sha256 = parsed.sha256();
-            Optional<EfosBatch> existing = batchRepository.findBySha256(sha256);
-            if (existing.isPresent()) return new ImportResult("SKIPPED", existing.get().getId(), existing.get().getRowCount(), sha256);
-
-            EfosBatch batch = new EfosBatch(url, response.headers().firstValue("etag").orElse(null),
-                response.headers().firstValue("last-modified").orElse(null), sha256);
-            batchRepository.save(batch);
-
-            int inserted = 0;
-            for (ParsedRow row : records) {
-                String recordHash = recordHash(row);
-                Map<String,Object> raw = new LinkedHashMap<>();
-                raw.put("rfc", row.rfc()); raw.put("nombre", row.name()); raw.put("situacion", row.status()); raw.put("fecha", row.dateText());
-                try {
-                    recordRepository.save(new EfosRecord(batch.getId(), row.rfc(), row.name(), row.status(), row.date(), recordHash,
-                        objectMapper.writeValueAsString(raw)));
-                    inserted++;
-                } catch (Exception ex) { throw new RuntimeException("No se pudo serializar el registro 69-B", ex); }
-            }
-            batch.setRowCount(inserted);
-            batchRepository.save(batch);
-
-            String payload = "{\"batchId\":\"" + batch.getId() + "\",\"rowCount\":" + inserted + "}";
-            outboxRepository.save(new OutboxEvent(batch.getId(), "EfosBatchImported", batch.getId().toString(), payload));
-            return new ImportResult("IMPORTED", batch.getId(), inserted, sha256);
+            List<EfosImportPersistenceService.PersistedRow> rows = parsed.records().stream()
+                .map(row -> new EfosImportPersistenceService.PersistedRow(row.rfc(), row.name(), row.status(), row.date(), row.canonical()))
+                .toList();
+            return persistenceService.persist(sourceUrl,
+                response.headers().firstValue("etag").orElse(null),
+                response.headers().firstValue("last-modified").orElse(null),
+                parsed.sha256(), rows);
         } catch (Exception ex) {
             throw ex instanceof RuntimeException runtime ? runtime : new IllegalStateException("Error importando 69-B", ex);
         }
+    }
+
+    public EfosImportThrottle.ImportStatus getImportStatus() {
+        return throttle.status();
     }
 
     ParsedBatch parse(byte[] content) {

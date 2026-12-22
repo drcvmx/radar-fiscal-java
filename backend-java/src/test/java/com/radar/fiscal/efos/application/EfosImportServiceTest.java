@@ -32,7 +32,7 @@ class EfosImportServiceTest {
             + "No,RFC,Nombre del Contribuyente,Situación del contribuyente,Número y fecha de oficio global de presunción SAT,Publicación página SAT presuntos,Número y fecha de oficio global de contribuyentes que desvirtuaron SAT,Publicación página SAT desvirtuados,Número y fecha de oficio global de definitivos SAT,Publicación página SAT definitivos,Número y fecha de oficio global de sentencia favorable SAT,Publicación página SAT sentencia favorable\n"
             + "1,AAA080808HL8,CONTRIBUYENTE,Sentencia Favorable,500 oficio fecha 01/01/2018,01/06/2018,,,,,500 oficio fecha 05/03/2019,05/03/2019\n"
             + "2,AAA091014835,CONTRIBUYENTE,Desvirtuado,500 oficio fecha 01/01/2017,01/01/2017,500 oficio fecha 13/10/2017,13/10/2017,,,,\n";
-        EfosImportService service = new EfosImportService(null, null, null, new ObjectMapper());
+        EfosImportService service = new EfosImportService(null, null);
 
         EfosImportService.ParsedBatch parsed = service.parse(csv.getBytes(java.nio.charset.Charset.forName("windows-1252")));
 

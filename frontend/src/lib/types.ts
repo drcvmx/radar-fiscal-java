@@ -54,3 +54,9 @@ export interface ApiEnvelope<T> {
   message: string;
   data: T;
 }
+
+export interface EfosImportStatus {
+  available: boolean;
+  lastAttemptAt: string | null;
+  nextAllowedAt: string | null;
+}

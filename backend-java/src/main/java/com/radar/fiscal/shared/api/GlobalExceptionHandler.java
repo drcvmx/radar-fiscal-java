@@ -1,5 +1,6 @@
 package com.radar.fiscal.shared.api;
 
+import com.radar.fiscal.efos.application.EfosImportThrottledException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -26,6 +27,16 @@ public class GlobalExceptionHandler {
     public ProblemDetail uploadTooLarge(MaxUploadSizeExceededException ex) {
         ProblemDetail detail=ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE,"El archivo XML excede el límite de 5 MB");
         detail.setTitle("Archivo demasiado grande"); return detail;
+    }
+
+    @ExceptionHandler(EfosImportThrottledException.class)
+    public ProblemDetail handleEfosImportThrottled(EfosImportThrottledException ex) {
+        ProblemDetail detail = ProblemDetail.forStatus(HttpStatus.TOO_MANY_REQUESTS);
+        detail.setTitle("Demasiadas solicitudes");
+        detail.setDetail("Por favor espera hasta " + ex.getNextAllowedAt() + " para volver a intentar.");
+        detail.setProperty("lastAttemptAt", ex.getLastAttemptAt());
+        detail.setProperty("nextAllowedAt", ex.getNextAllowedAt());
+        return detail;
     }
 
     @ExceptionHandler(Exception.class)

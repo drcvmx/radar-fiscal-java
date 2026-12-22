@@ -1,6 +1,7 @@
 package com.radar.fiscal.efos.api;
 
 import com.radar.fiscal.efos.application.EfosImportService;
+import com.radar.fiscal.efos.application.EfosImportThrottle;
 import com.radar.fiscal.efos.domain.EfosRecord;
 import com.radar.fiscal.efos.domain.WatchlistRfc;
 import com.radar.fiscal.efos.infrastructure.EfosRecordRepository;
@@ -24,9 +25,14 @@ public class EfosController {
     }
 
     @PostMapping("/efos/imports/69b")
-    public Map<String,Object> import69b(@RequestParam(required=false) String sourceUrl) {
-        EfosImportService.ImportResult result=importService.importNow(sourceUrl);
+    public Map<String,Object> import69b() {
+        EfosImportService.ImportResult result=importService.importNow();
         return Map.of("status","OK","message","Importación 69-B procesada","data",result);
+    }
+
+    @GetMapping("/efos/imports/69b/status")
+    public EfosImportThrottle.ImportStatus import69bStatus() {
+        return importService.getImportStatus();
     }
 
     @GetMapping("/efos/rfc/{rfc}")

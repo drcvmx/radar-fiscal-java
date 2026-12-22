@@ -7,10 +7,10 @@ import {
   ChevronDown, CircleHelp, Clock3, FileCheck2, FileText, Fingerprint, FolderSearch, Gauge,
   LoaderCircle, Menu, Plus, Search, ShieldAlert, ShieldCheck, ShieldEllipsis, Upload, X,
 } from "lucide-react";
-import { addWatchlist, ApiError, auditXml, checkBackend, getAudit, getWatchlist, importEfos,
+import { addWatchlist, ApiError, auditXml, checkBackend, getAudit, getEfosImportStatus, getWatchlist, importEfos,
   removeWatchlist, searchEfos } from "@/lib/api";
 import { formatDate, formatMoney, normalizeRfc } from "@/lib/format";
-import type { AuditResult, EfosRecord, WatchlistRecord } from "@/lib/types";
+import type { AuditResult, EfosImportStatus, EfosRecord, WatchlistRecord } from "@/lib/types";
 
 type Section = "cfdi" | "efos";
 
@@ -35,6 +35,7 @@ export default function Home() {
   const [watchlistActionRfc, setWatchlistActionRfc] = useState<string | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [efosImportStatus, setEfosImportStatus] = useState<EfosImportStatus | null>(null);
 
   useEffect(() => {
     void checkBackend().then(setApiOnline);
@@ -48,6 +49,14 @@ export default function Home() {
         text: error instanceof Error ? `No se pudo cargar la watchlist: ${error.message}` : "No se pudo cargar la watchlist.",
       });
     });
+    void getEfosImportStatus().then(setEfosImportStatus).catch(() => setEfosImportStatus(null));
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void getEfosImportStatus().then(setEfosImportStatus).catch(() => undefined);
+    }, 30_000);
+    return () => window.clearInterval(timer);
   }, []);
 
   const activeWatchlist = useMemo(() => watchlist.filter((item) => item.activo), [watchlist]);
@@ -244,8 +253,16 @@ export default function Home() {
     try {
       const result = await importEfos();
       setMessage({ kind: "success", text: result });
+      setEfosImportStatus(await getEfosImportStatus());
       if (searchedRfc) setEfosHistory(await searchEfos(searchedRfc));
     } catch (error) {
+      if (error instanceof ApiError && error.status === 429) {
+        try {
+          setEfosImportStatus(await getEfosImportStatus());
+        } catch {
+          // Conserva el mensaje original si el estado no puede consultarse.
+        }
+      }
       showError(error);
     } finally {
       setImportBusy(false);
@@ -261,6 +278,11 @@ export default function Home() {
   const items = audit?.items ?? [];
   const auditedCount = audit?.job.successfulCount ?? 0;
   const activeSectionLabel = section === "cfdi" ? "Auditoría CFDI" : "Consulta EFOS";
+
+  const efosLocked = efosImportStatus?.available === false;
+  const efosNextAllowed = efosImportStatus?.nextAllowedAt
+    ? new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short" }).format(new Date(efosImportStatus.nextAllowedAt))
+    : null;
 
   return (
     <main className="app-shell">
@@ -309,8 +331,8 @@ export default function Home() {
               <h1>{section === "cfdi" ? "Auditoría de comprobantes" : "Consulta de contribuyentes"}</h1>
               <p className="page-subtitle">{section === "cfdi" ? "Valida CFDI ante el SAT y revisa señales de riesgo en una sola vista." : "Consulta el historial 69-B y administra los RFC bajo seguimiento."}</p>
             </div>
-            {section === "efos" && <button className="button button-secondary refresh-button" onClick={refreshEfos} disabled={importBusy}>
-              {importBusy ? <LoaderCircle className="spin" size={16} /> : <ArrowDownToLine size={16} />}{importBusy ? "Actualizando lista" : "Actualizar lista 69-B"}
+            {section === "efos" && <button className="button button-secondary refresh-button" onClick={refreshEfos} disabled={importBusy || efosLocked}>
+              {importBusy ? <LoaderCircle className="spin" size={16} /> : <ArrowDownToLine size={16} />}{importBusy ? "Actualizando lista" : efosLocked ? `Disponible ${efosNextAllowed ?? "más tarde"}` : "Actualizar lista 69-B"}
             </button>}
           </div>
 
